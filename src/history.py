@@ -7,7 +7,7 @@ import sys
 sys.path.append(os.path.dirname(__file__))
 from db import get_connection
 
-def log_query(raw_text: str, cleaned_text: str, model_name: str, label: str, confidence: float, inference_time: float = 0.42, status: str = "Reviewed") -> int:
+def log_query(raw_text: str, cleaned_text: str, model_name: str, label: str, confidence: float, inference_time: float = 0.42, status: str = "Reviewed", user_id: int = None) -> int:
     """
     Logs a prediction query and its result to the database.
     """
@@ -27,8 +27,8 @@ def log_query(raw_text: str, cleaned_text: str, model_name: str, label: str, con
 
         # 2. Insert into NEWS_QUERY
         cursor.execute(
-            "INSERT INTO NEWS_QUERY (raw_text, cleaned_text, submitted_at) VALUES (?, ?, ?)",
-            (raw_text, cleaned_text, now)
+            "INSERT INTO NEWS_QUERY (raw_text, cleaned_text, submitted_at, user_id) VALUES (?, ?, ?, ?)",
+            (raw_text, cleaned_text, now, user_id)
         )
         query_id = cursor.lastrowid
         prediction_code = f"#{query_id}"
@@ -58,12 +58,14 @@ def log_query(raw_text: str, cleaned_text: str, model_name: str, label: str, con
     finally:
         conn.close()
 
-def get_history(limit: int = 100) -> pd.DataFrame:
+def get_history(limit: int = 100, user_id: int = None) -> pd.DataFrame:
     """
-    Retrieves the prediction history.
+    Retrieves the prediction history, optionally filtered by user_id.
     """
     conn = get_connection()
-    query = '''
+    where_clause = "WHERE nq.user_id = ?" if user_id is not None else ""
+    params = (user_id, limit) if user_id is not None else (limit,)
+    query = f'''
         SELECT 
             pr.result_id,
             COALESCE(pr.prediction_code, '#' || pr.result_id) AS prediction_code,
@@ -78,11 +80,12 @@ def get_history(limit: int = 100) -> pd.DataFrame:
         JOIN PREDICTION_RESULT pr ON hl.result_id = pr.result_id
         JOIN NEWS_QUERY nq ON pr.query_id = nq.query_id
         JOIN MODEL m ON pr.model_id = m.model_id
+        {where_clause}
         ORDER BY hl.logged_at DESC
         LIMIT ?
     '''
     try:
-        df = pd.read_sql_query(query, conn, params=(limit,))
+        df = pd.read_sql_query(query, conn, params=params)
         return df
     except Exception as e:
         print(f"Error retrieving history: {e}")

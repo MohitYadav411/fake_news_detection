@@ -401,7 +401,7 @@ def render_model_insights_page(is_admin: bool = False):
 # -------------------------------------------------------------
 # 2. PREDICTION HISTORY VIEW (Screenshot 2)
 # -------------------------------------------------------------
-def render_prediction_history_page(is_admin: bool = False):
+def render_prediction_history_page(is_admin: bool = False, user_id: int = None):
     st.markdown(
         """
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
@@ -464,7 +464,7 @@ def render_prediction_history_page(is_admin: bool = False):
             hide_verified = st.checkbox("🎯 Active Review Queue (Hide already-reviewed items)", value=True, help="Automatically removes items from the list as soon as you review or verify them")
 
     # Fetch History from DB
-    hist_df = get_history(limit=250)
+    hist_df = get_history(limit=250, user_id=None if is_admin else user_id)
 
     if not hist_df.empty:
         filtered = hist_df.copy()

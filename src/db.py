@@ -9,6 +9,69 @@ def hash_password(password: str) -> str:
     """Returns SHA-256 hash of password."""
     return hashlib.sha256(password.encode('utf-8')).hexdigest()
 
+def hash_user_password(password: str) -> str:
+    """Returns a salted PBKDF2-HMAC-SHA256 password hash."""
+    salt = os.urandom(16).hex()
+    dk = hashlib.pbkdf2_hmac('sha256', password.encode('utf-8'), salt.encode('utf-8'), 100_000).hex()
+    return f"{salt}${dk}"
+
+def verify_user_password(password: str, stored_hash: str) -> bool:
+    """Verifies a plain password against a salted PBKDF2 hash or legacy SHA-256 hash."""
+    if not stored_hash:
+        return False
+    if '$' in stored_hash:
+        salt, expected = stored_hash.split('$', 1)
+        dk = hashlib.pbkdf2_hmac('sha256', password.encode('utf-8'), salt.encode('utf-8'), 100_000).hex()
+        return dk == expected
+    return hash_password(password) == stored_hash
+
+def register_user(username: str, password: str, role: str = "user") -> tuple:
+    """Registers a new user account. Returns (success: bool, message: str)."""
+    clean_user = (username or "").strip()
+    if len(clean_user) < 3:
+        return False, "Username must be at least 3 characters long."
+    if not password or len(password) < 6:
+        return False, "Password must be at least 6 characters long."
+
+    conn = get_connection()
+    cursor = conn.cursor()
+    try:
+        cursor.execute("SELECT user_id FROM USER WHERE LOWER(username) = LOWER(?)", (clean_user,))
+        if cursor.fetchone():
+            return False, "Username already exists. Please choose another."
+        pw_hash = hash_user_password(password)
+        cursor.execute(
+            "INSERT INTO USER (username, role, password_hash) VALUES (?, ?, ?)",
+            (clean_user, role, pw_hash)
+        )
+        conn.commit()
+        return True, "Account created successfully! You can now log in."
+    except Exception as e:
+        conn.rollback()
+        return False, f"Registration failed: {e}"
+    finally:
+        conn.close()
+
+def authenticate_user(username: str, password: str):
+    """Authenticates a user. Returns dict with user_id, username, role or None."""
+    clean_user = (username or "").strip()
+    if not clean_user or not password:
+        return None
+
+    conn = get_connection()
+    cursor = conn.cursor()
+    try:
+        cursor.execute(
+            "SELECT user_id, username, role, password_hash FROM USER WHERE LOWER(username) = LOWER(?)",
+            (clean_user,)
+        )
+        row = cursor.fetchone()
+        if row and verify_user_password(password, row[3]):
+            return {"user_id": row[0], "username": row[1], "role": row[2]}
+        return None
+    finally:
+        conn.close()
+
 def verify_password(password: str, stored_hash: str) -> bool:
     """Verifies a plain password against the stored hash or fallback default."""
     if not stored_hash:

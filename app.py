@@ -6,6 +6,7 @@ Enhanced with modern dark-mode aesthetic matching the UI specification.
 
 import streamlit as st
 import os
+import re
 import sys
 import time
 import pandas as pd
@@ -15,7 +16,7 @@ sys.path.append(os.path.join(os.path.dirname(__file__), "src"))
 from predict import predict
 from history import log_query, get_history, export_history
 from preprocessing import preprocess, is_english_text
-from db import init_db
+from db import init_db, register_user, authenticate_user
 from ui_theme import inject_theme, render_badge
 from analytics import log_system_event
 from views import (
@@ -31,7 +32,7 @@ init_db()
 # Page configuration
 st.set_page_config(
     page_title="FakeNewsAI - News Detection System",
-    page_icon="🛡️",
+    page_icon="",
     layout="wide",
     initial_sidebar_state="expanded"
 )
@@ -50,7 +51,100 @@ TIER_OPTIONS = {
     ]
 }
 
+def render_auth_page():
+    """Renders the centered Login / Create Account tabs on the main page."""
+    _, center_col, _ = st.columns([1, 1.35, 1])
+    with center_col:
+        st.markdown(
+            """
+            <div style="text-align: center; margin-top: 24px; margin-bottom: 18px;">
+                <div style="display: inline-flex; align-items: center; justify-content: center; width: 60px; height: 60px; border-radius: 16px; background: linear-gradient(135deg, rgba(99, 102, 241, 0.3) 0%, rgba(6, 182, 212, 0.2) 100%); border: 1px solid rgba(99, 102, 241, 0.5); font-size: 1.75rem; color: #818CF8; box-shadow: 0 0 20px rgba(99, 102, 241, 0.3); margin-bottom: 10px;">
+                    <i class="fa-solid fa-shield-halved"></i>
+                </div>
+                <h1 style="margin: 0; font-size: 1.8rem; font-weight: 800; color: #F8FAFC;">FakeNewsAI</h1>
+                <p style="margin: 4px 0 0 0; color: #94A3B8; font-size: 0.9rem;">
+                    Sign in to track your news verification history or continue as a guest.
+                </p>
+            </div>
+            """,
+            unsafe_allow_html=True
+        )
+
+        tab_login, tab_register = st.tabs(["Login", "Create Account"])
+
+        with tab_login:
+            with st.form("login_form", clear_on_submit=False):
+                login_user = st.text_input("Username", placeholder="Enter your username")
+                login_pass = st.text_input("Password", type="password", placeholder="Enter your password")
+                login_submit = st.form_submit_button("Login", type="primary", use_container_width=True)
+
+            if login_submit:
+                user = authenticate_user(login_user, login_pass)
+                if user:
+                    st.session_state.auth_status = True
+                    st.session_state.user_id = user["user_id"]
+                    st.session_state.username = user["username"]
+                    st.session_state.user_role = user["role"]
+                    st.rerun()
+                else:
+                    st.error("Invalid username or password.")
+
+        with tab_register:
+            with st.form("register_form", clear_on_submit=False):
+                reg_user = st.text_input("Choose Username", placeholder="At least 3 characters")
+                reg_pass = st.text_input("Choose Password", type="password", placeholder="At least 6 characters")
+                reg_confirm = st.text_input("Confirm Password", type="password", placeholder="Re-enter password")
+                reg_submit = st.form_submit_button("Create Account", type="primary", use_container_width=True)
+
+            if reg_submit:
+                if reg_pass != reg_confirm:
+                    st.error("Passwords do not match.")
+                else:
+                    ok, msg = register_user(reg_user, reg_pass, role="user")
+                    if ok:
+                        st.success(msg)
+                    else:
+                        st.error(msg)
+
+        st.markdown("<div style='text-align: center; color: #64748B; font-size: 0.82rem; margin: 12px 0 8px 0;'>— or —</div>", unsafe_allow_html=True)
+        if st.button("Continue as Guest", use_container_width=True):
+            st.session_state.auth_status = True
+            st.session_state.user_id = None
+            st.session_state.username = "Guest"
+            st.session_state.user_role = "guest"
+            st.rerun()
+
+    # Bottom of Page - Admin Access Section
+    st.markdown("<hr style='border-color: #1E293B; margin-top: 50px; margin-bottom: 25px;'>", unsafe_allow_html=True)
+    footer_col1, footer_col2 = st.columns([3, 1])
+    with footer_col1:
+        st.markdown(
+            """
+            <div style="font-size: 0.85rem; color: #64748B;">
+                <i class="fa-solid fa-shield-halved" style="color: #818CF8; margin-right: 4px;"></i> <b>FakeNewsAI</b> — Advanced Multi-Model Detection & Analysis System<br>
+                <span style="font-size: 0.78rem; color: #475569;">System authorized for research and evaluation purposes.</span>
+            </div>
+            """,
+            unsafe_allow_html=True
+        )
+    with footer_col2:
+        if hasattr(st, "page_link"):
+            st.page_link("pages/admin.py", label="Admin Panel", icon=":material/admin_panel_settings:")
+        else:
+            if st.button("Admin Panel", icon=":material/admin_panel_settings:"):
+                st.switch_page("pages/admin.py")
+
 def main():
+    if "auth_status" not in st.session_state:
+        st.session_state.auth_status = False
+        st.session_state.user_id = None
+        st.session_state.username = None
+        st.session_state.user_role = None
+
+    if not st.session_state.auth_status:
+        render_auth_page()
+        return
+
     # Sidebar
     with st.sidebar:
         st.markdown(
@@ -90,14 +184,20 @@ def main():
         
         st.markdown("<hr style='border-color: rgba(109, 74, 255, 0.2); margin: 25px 0 20px 0;'>", unsafe_allow_html=True)
         st.markdown(
-            """
-            <div style="background: linear-gradient(135deg, rgba(16, 28, 51, 0.9) 0%, rgba(10, 18, 36, 0.95) 100%); border: 1px solid rgba(109, 74, 255, 0.25); border-radius: 10px; padding: 14px; font-size: 0.82rem; color: #A3B5D9; box-shadow: 0 4px 15px rgba(0,0,0,0.25);">
-                <span style="color: #10B981; font-weight: 700;"><i class="fa-solid fa-bolt" style="margin-right: 6px;"></i>Active Intelligence</span><br>
-                11 deep learning & ML models active with real-time audit trail.
+            f"""
+            <div style="background: linear-gradient(135deg, rgba(16, 28, 51, 0.9) 0%, rgba(10, 18, 36, 0.95) 100%); border: 1px solid rgba(109, 74, 255, 0.25); border-radius: 10px; padding: 14px; font-size: 0.82rem; color: #A3B5D9; box-shadow: 0 4px 15px rgba(0,0,0,0.25); margin-bottom: 12px;">
+                <span style="color: #10B981; font-weight: 700;"><i class="fa-solid fa-user-check" style="margin-right: 6px;"></i>{st.session_state.username}</span><br>
+                
             </div>
             """,
             unsafe_allow_html=True
         )
+        if st.button("Logout", icon=":material/logout:", use_container_width=True):
+            st.session_state.auth_status = False
+            st.session_state.user_id = None
+            st.session_state.username = None
+            st.session_state.user_role = None
+            st.rerun()
 
     # Main Area
     if page == "Home (Check News)":
@@ -164,7 +264,9 @@ def main():
 
         # Prediction and Analysis Logic
         if check_btn and raw_text.strip():
-            if not is_english_text(raw_text):
+            if re.match(r'^\s*(https?://|www\.)\S+\s*$', raw_text, re.IGNORECASE):
+                st.warning("🔗 URL detected! Please paste the actual news headline or article text instead of a link, as URLs are not fetched automatically.")
+            elif not is_english_text(raw_text):
                 st.error("⚠️ Unsupported Language: This system is trained exclusively on English news. Please enter or translate your article into English for analysis.")
                 st.info("💡 Note: Processing non-English news directly causes out-of-vocabulary zero vectors, resulting in unreliable predictions.")
             else:
@@ -197,7 +299,7 @@ def main():
                             })
                             # Live dynamic status: borderline confidence (< 65%) marked as Pending review
                             initial_status = "Pending" if conf < 65.0 else "Reviewed"
-                            log_query(raw_text, cleaned_text, m_name, label, conf, inference_time=max(m_dur, 0.15), status=initial_status)
+                            log_query(raw_text, cleaned_text, m_name, label, conf, inference_time=max(m_dur, 0.15), status=initial_status, user_id=st.session_state.user_id)
                             log_system_event("INFO", "Predictor", f"{m_name.replace('_', ' ').title()} classified query as {label} ({conf}%)")
                     
                     inference_sec = round(time.time() - start_time, 2)
@@ -300,10 +402,28 @@ def main():
             )
 
     elif page in ["Prediction History", "History"]:
-        render_prediction_history_page(is_admin=False)
+        if st.session_state.user_role == "guest":
+            st.warning("🔒 Please login or create an account to view your Prediction History.")
+            if st.button("Go to Login / Register", key="guest_hist_login", type="primary"):
+                st.session_state.auth_status = False
+                st.session_state.user_id = None
+                st.session_state.username = None
+                st.session_state.user_role = None
+                st.rerun()
+        else:
+            render_prediction_history_page(is_admin=False, user_id=st.session_state.user_id)
 
     elif page == "Model Comparison":
-        render_model_comparison_page()
+        if st.session_state.user_role == "guest":
+            st.warning("🔒 Please login or create an account to access Model Comparison.")
+            if st.button("Go to Login / Register", key="guest_comp_login", type="primary"):
+                st.session_state.auth_status = False
+                st.session_state.user_id = None
+                st.session_state.username = None
+                st.session_state.user_role = None
+                st.rerun()
+        else:
+            render_model_comparison_page()
 
     elif page == "Model Training":
         render_model_training_page(is_admin=False)
