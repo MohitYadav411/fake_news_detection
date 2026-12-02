@@ -32,6 +32,22 @@ def log_query(raw_text: str, cleaned_text: str, model_name: str, label: str, con
         )
         query_id = cursor.lastrowid
         prediction_code = f"#{query_id}"
+
+        # 2b. Insert into FEATURE_VECTOR
+        if model_name == "lstm":
+            vec_method = "LSTM Sequence"
+            vec_ref = "models/lstm_vocab.json (max_len=100)"
+        elif model_name in ("bert", "distilbert", "roberta", "albert", "electra"):
+            vec_method = "Transformer Tokenizer"
+            vec_ref = f"models/{model_name}/"
+        else:
+            vec_method = "TF-IDF"
+            vec_ref = "models/tfidf_vectorizer.joblib"
+
+        cursor.execute(
+            "INSERT INTO FEATURE_VECTOR (query_id, method, vector_ref) VALUES (?, ?, ?)",
+            (query_id, vec_method, vec_ref)
+        )
         
         # 3. Insert into PREDICTION_RESULT
         cursor.execute(
