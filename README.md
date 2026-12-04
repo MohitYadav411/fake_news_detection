@@ -10,8 +10,6 @@ Built with **Streamlit**, **Scikit-learn**, **PyTorch**, **Hugging Face Transfor
 
 - [Key Features](#-key-features)
 - [Tech Stack](#-tech-stack)
-- [Project Structure](#-project-structure)
-- [Setup & Installation](#-setup--installation)
 - [Dataset & Model Training](#-dataset--model-training)
 - [Running the Application & Tests](#-running-the-application--tests)
 - [Database Schema Overview](#-database-schema-overview)
@@ -52,66 +50,6 @@ Built with **Streamlit**, **Scikit-learn**, **PyTorch**, **Hugging Face Transfor
 | **Deep Learning** | PyTorch (`LSTMClassifier`), Hugging Face Transformers (BERT, DistilBERT, RoBERTa, ALBERT, ELECTRA) |
 | **Database** | SQLite (`data/app.db`) |
 | **Visualization** | Matplotlib, Seaborn, WordCloud, Pandas, NumPy |
-
----
-
-## 📁 Project Structure
-
-```text
-fake_news_detection/
-├── app.py                     # Main Streamlit application (Auth, Check News, History, Comparison)
-├── pages/
-│   └── admin.py               # Admin Dashboard (Review queue, Datasets, Training, System Logs)
-├── src/
-│   ├── db.py                  # SQLite schema initialization & user authentication helpers
-│   ├── preprocessing.py       # Text cleaning, stopword removal, lemmatization, language check
-│   ├── features.py            # TF-IDF vectorization & artifact persistence
-│   ├── train.py               # Classical ML training pipeline (--tier all)
-│   ├── train_hardcore.py      # Deep learning training pipeline (LSTM & Transformers)
-│   ├── predict.py             # Unified inference engine across all 11 models
-│   ├── evaluate.py            # Accuracy, Precision, Recall, F1, Confusion Matrix
-│   ├── history.py             # Query logging, FEATURE_VECTOR tracking, KPIs & CSV export
-│   ├── views.py               # Shared Streamlit UI views & analytics charts
-│   ├── analytics.py           # System event logging
-│   └── ui_theme.py            # Custom dark-mode styling & badges
-├── data/
-│   ├── raw/                   # Real labeled datasets (Fake.csv, True.csv)
-│   ├── synthetic/             # Demo-only synthetic data (never used for training)
-│   └── app.db                 # SQLite database (auto-created on startup)
-├── models/                    # Saved .joblib, .pt, Transformer weights & *_metrics.json
-├── tests/                     # Unit and integration tests (pytest)
-├── requirements.txt           # Python dependencies
-└── README.md
-```
-
----
-
-## ⚙️ Setup & Installation
-
-1. **Clone the repository** and navigate to the project root:
-   ```bash
-   git clone <your-repo-url>
-   cd fake_news_detection
-   ```
-
-2. **Create and activate a virtual environment:**
-   ```bash
-   python -m venv venv
-   # Windows:
-   venv\Scripts\activate
-   # macOS / Linux:
-   source venv/bin/activate
-   ```
-
-3. **Install dependencies:**
-   ```bash
-   pip install -r requirements.txt
-   ```
-
-4. **Initialize the SQLite database:**
-   ```bash
-   python src/db.py
-   ```
 
 ---
 
