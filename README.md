@@ -98,9 +98,7 @@ All application data is stored in `data/app.db` across **9 relational tables**:
 - `MODEL` — Registered models, tiers, and benchmark scores.
 - `PREDICTION_RESULT` — Predicted label (`Real` / `Fake`), confidence %, status, and inference latency.
 - `HISTORY_LOG` — Timestamped audit trail of predictions.
-- `SYSTEM_LOG` — Application, predictor, and training event logs.
-- `DATASET_METADATA` — Dataset record counts, splits, and file paths.
-- `MODEL_VERSION` — Training run history and versioned metrics.
+
 
 ---
 
