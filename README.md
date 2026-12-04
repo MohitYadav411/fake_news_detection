@@ -19,24 +19,32 @@ This project, titled "Fake News Detection," presents a data science and machine 
    python src/db.py
    ```
 
+## Key Features
+
+- **11 AI Models & Ensemble Voting:** Supports **Basic** (`naive_bayes`, `decision_tree`, `logistic_regression`, `albert`), **Intermediate** (`random_forest`, `svm`, `electra`), **Hardcore** (`lstm`, `bert`, `distilbert`, `roberta`), and **Ensemble (Majority Vote)**.
+- **User Login, Registration & Guest Mode:** Two-tab **Login / Create Account** screen on the main page (`PBKDF2-SHA256` salted password hashing) with user-specific Prediction History. Guests can test predictions and are prompted to log in when accessing History or Model Comparison.
+- **Input Validation:** Automatically detects and alerts on raw URLs or non-English text before running inference.
+- **SQLite Audit Trail (`data/app.db`):** Persists user accounts, submitted queries, feature extraction metadata (`FEATURE_VECTOR`), prediction results, and system logs.
+- **Admin Dashboard (`pages/admin.py`):** Password-protected portal for prediction review, dataset management, model training, and system logs.
+
 ## Dataset Source
-The model is trained on the **Kaggle "Fake and Real News Dataset"** (or an equivalent labeled dataset). To reproduce training, place the raw CSV files (`True.csv` and `Fake.csv`) into the `data/` directory before running the training scripts. Do not commit large datasets to version control.
+The model is trained on the **ISOT / Kaggle "Fake and Real News Dataset"** (`data/raw/True.csv` and `data/raw/Fake.csv`). Do not commit large datasets to version control.
 
 ## Training Models
 
 Models are divided into three tiers: **Basic**, **Intermediate**, and **Hardcore**.
 
-1. **Train Basic & Intermediate Models** (Naive Bayes, Decision Tree, Logistic Regression, Random Forest, SVM):
+1. **Train Classical Models** (Naive Bayes, Decision Tree, Logistic Regression, Random Forest, SVM):
    ```bash
-   python src/train.py
+   python src/train.py --tier all
    ```
    This will train the models, save their `.joblib` artifacts to `models/`, and generate metrics/confusion matrices.
 
-2. **Train Hardcore Models** (LSTM, BERT):
+2. **Train Deep Learning & Transformer Models** (LSTM, BERT, DistilBERT, RoBERTa, ALBERT, ELECTRA):
    ```bash
    python src/train_hardcore.py
    ```
-   *Note: Deep learning models (especially BERT) require a GPU for reasonable training times.*
+   *Note: Deep learning models (especially Transformers) require a GPU for reasonable training times.*
 
 ## Running the Application
 
